@@ -1,0 +1,27 @@
+name: build-mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openjdk-17-jdk wget unzip python3
+          wget -q https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar -O apktool.jar
+      - name: Decompile
+        run: java -jar apktool.jar d -f base.apk -o src
+      - name: Patch
+        run: python3 patch.py
+      - name: Build
+        run: java -jar apktool.jar b src -o mod.apk
+      - name: Sign
+        run: |
+          keytool -genkey -v -keystore rocket.keystore -alias rocket -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname CN=Rocket >/dev/null
+          sudo apt-get install -y -qq apksigner
+          apksigner sign --ks rocket.keystore --ks-pass pass:123456 --key-pass pass:123456 --ks-key-alias rocket --out mod-signed.apk mod.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod-signed
+          path: mod-signed.apk
